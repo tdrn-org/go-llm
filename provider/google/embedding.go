@@ -11,6 +11,7 @@ import (
 	"fmt"
 
 	"github.com/tdrn-org/go-llm"
+	"github.com/tdrn-org/go-llm/internal/embedding"
 	"google.golang.org/genai"
 )
 
@@ -63,13 +64,15 @@ func (te *textEmbedder) Embed(ctx context.Context, texts []string, purpose llm.E
 	if len(texts) != len(rsp.Embeddings) {
 		return nil, llm.ErrEmbeddingCountMismatch
 	}
-	embeddings := make([][]float32, 0, len(rsp.Embeddings))
-	for _, embedding := range rsp.Embeddings {
-		embeddings = append(embeddings, embedding.Values)
+	embeddings := make([][]float32, len(rsp.Embeddings))
+	for i, item := range rsp.Embeddings {
+		if item != nil {
+			embeddings[i] = item.Values
+		}
 	}
-	response := &llm.EmbedResponse{
-		Embeddings: embeddings,
-		ModelID:    llm.ModelID{ProviderName: ProviderNameGoogle, ID: te.model},
+	dimension, err := embedding.Dimension(embeddings)
+	if err != nil {
+		return nil, fmt.Errorf("invalid Google GenAI embedding response: %w", err)
 	}
-	return response, nil
+	return &llm.EmbedResponse{Embeddings: embeddings, Dimension: dimension, ModelID: te.ModelID()}, nil
 }
