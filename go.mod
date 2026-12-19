@@ -9,7 +9,7 @@ require (
 	github.com/sashabaranov/go-openai v1.44.0
 	github.com/stretchr/testify v1.12.1
 	github.com/tdrn-org/go-config-toml v0.1.2
-	google.golang.org/genai v1.82.0
+	google.golang.org/genai v1.83.0
 )
 
 require (
