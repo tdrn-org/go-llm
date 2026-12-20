@@ -30,8 +30,10 @@ type EmbedOption interface {
 type EmbedResponse struct {
 	// Embeddings contains the LLM generated embeddings.
 	Embeddings [][]float32
-	// ModelID contains the identifier of the model used
-	// to generated the embeddings.
+	// Dimension is the actual vector length, or zero for an empty batch.
+	Dimension int
+	// ModelID identifies the returned model, or the requested model when
+	// the provider does not supply an ID.
 	ModelID ModelID
 }
 

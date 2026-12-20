@@ -13,6 +13,7 @@ import (
 
 	"github.com/sashabaranov/go-openai"
 	"github.com/tdrn-org/go-llm"
+	"github.com/tdrn-org/go-llm/internal/embedding"
 )
 
 // See [llm.Provider.NewTextEmbedder]
@@ -56,7 +57,10 @@ func (te *textEmbedder) Embed(ctx context.Context, texts []string, _ llm.EmbedPu
 	if len(texts) != len(rsp.Data) {
 		return nil, llm.ErrEmbeddingCountMismatch
 	}
-	response := te.newTextEmbedResponse(&rsp)
+	response, err := te.newTextEmbedResponse(&rsp)
+	if err != nil {
+		return nil, err
+	}
 	te.logger.Info("text embedding(s) generated", slog.String("responseModel", response.ModelID.ID))
 	return response, nil
 }
@@ -76,14 +80,23 @@ func (te *textEmbedder) newTextEmbedRequest(texts []string, options ...llm.Embed
 	return request, nil
 }
 
-func (te *textEmbedder) newTextEmbedResponse(rsp *openai.EmbeddingResponse) *llm.EmbedResponse {
+func (te *textEmbedder) newTextEmbedResponse(rsp *openai.EmbeddingResponse) (*llm.EmbedResponse, error) {
 	embeddings := make([][]float32, len(rsp.Data))
-	for _, embedding := range rsp.Data {
-		embeddings[embedding.Index] = embedding.Embedding
+	seen := make([]bool, len(rsp.Data))
+	for _, item := range rsp.Data {
+		if item.Index < 0 || item.Index >= len(embeddings) || seen[item.Index] {
+			return nil, fmt.Errorf("OpenAI returned an invalid or duplicate embedding index %d", item.Index)
+		}
+		seen[item.Index] = true
+		embeddings[item.Index] = item.Embedding
 	}
-	response := &llm.EmbedResponse{
-		Embeddings: embeddings,
-		ModelID:    newModelID(string(rsp.Model)),
+	dimension, err := embedding.Dimension(embeddings)
+	if err != nil {
+		return nil, fmt.Errorf("invalid OpenAI embedding response: %w", err)
 	}
-	return response
+	modelID := te.ModelID()
+	if rsp.Model != "" {
+		modelID = newModelID(string(rsp.Model))
+	}
+	return &llm.EmbedResponse{Embeddings: embeddings, Dimension: dimension, ModelID: modelID}, nil
 }

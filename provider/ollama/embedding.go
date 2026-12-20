@@ -13,6 +13,7 @@ import (
 
 	"github.com/ollama/ollama/api"
 	"github.com/tdrn-org/go-llm"
+	"github.com/tdrn-org/go-llm/internal/embedding"
 )
 
 // See [llm.Provider.NewTextEmbedder]
@@ -56,7 +57,10 @@ func (te *textEmbedder) Embed(ctx context.Context, texts []string, _ llm.EmbedPu
 	if len(texts) != len(rsp.Embeddings) {
 		return nil, llm.ErrEmbeddingCountMismatch
 	}
-	response := te.newTextEmbedResponse(rsp)
+	response, err := te.newTextEmbedResponse(rsp)
+	if err != nil {
+		return nil, err
+	}
 	te.logger.Info("text embedding(s) generated", slog.String("responseModel", response.ModelID.ID))
 	return response, nil
 }
@@ -76,10 +80,14 @@ func (te *textEmbedder) newTextEmbedRequest(texts []string, options ...llm.Embed
 	return request, nil
 }
 
-func (te *textEmbedder) newTextEmbedResponse(rsp *api.EmbedResponse) *llm.EmbedResponse {
-	response := &llm.EmbedResponse{
-		Embeddings: rsp.Embeddings,
-		ModelID:    te.provider.newModelID(rsp.Model),
+func (te *textEmbedder) newTextEmbedResponse(rsp *api.EmbedResponse) (*llm.EmbedResponse, error) {
+	dimension, err := embedding.Dimension(rsp.Embeddings)
+	if err != nil {
+		return nil, fmt.Errorf("invalid Ollama embedding response: %w", err)
 	}
-	return response
+	modelID := te.ModelID()
+	if rsp.Model != "" {
+		modelID = te.provider.newModelID(rsp.Model)
+	}
+	return &llm.EmbedResponse{Embeddings: rsp.Embeddings, Dimension: dimension, ModelID: modelID}, nil
 }

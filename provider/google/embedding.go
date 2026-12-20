@@ -12,6 +12,7 @@ import (
 	"log/slog"
 
 	"github.com/tdrn-org/go-llm"
+	"github.com/tdrn-org/go-llm/internal/embedding"
 	"google.golang.org/genai"
 )
 
@@ -62,7 +63,10 @@ func (te *textEmbedder) Embed(ctx context.Context, texts []string, purpose llm.E
 	if len(texts) != len(rsp.Embeddings) {
 		return nil, llm.ErrEmbeddingCountMismatch
 	}
-	response := te.newTextEmbedResponse(rsp)
+	response, err := te.newTextEmbedResponse(rsp)
+	if err != nil {
+		return nil, err
+	}
 	te.logger.Info("text embedding(s) generated", slog.String("responseModel", response.ModelID.ID))
 	return response, nil
 }
@@ -89,14 +93,16 @@ func (te *textEmbedder) newTextEmbedRequest(texts []string, purpose llm.EmbedPur
 	return contents, config, nil
 }
 
-func (te *textEmbedder) newTextEmbedResponse(rsp *genai.EmbedContentResponse) *llm.EmbedResponse {
-	embeddings := make([][]float32, 0, len(rsp.Embeddings))
-	for _, embedding := range rsp.Embeddings {
-		embeddings = append(embeddings, embedding.Values)
+func (te *textEmbedder) newTextEmbedResponse(rsp *genai.EmbedContentResponse) (*llm.EmbedResponse, error) {
+	embeddings := make([][]float32, len(rsp.Embeddings))
+	for i, item := range rsp.Embeddings {
+		if item != nil {
+			embeddings[i] = item.Values
+		}
 	}
-	response := &llm.EmbedResponse{
-		Embeddings: embeddings,
-		ModelID:    newModelID(te.model),
+	dimension, err := embedding.Dimension(embeddings)
+	if err != nil {
+		return nil, fmt.Errorf("invalid Google GenAI embedding response: %w", err)
 	}
-	return response
+	return &llm.EmbedResponse{Embeddings: embeddings, Dimension: dimension, ModelID: te.ModelID()}, nil
 }
