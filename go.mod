@@ -1,11 +1,11 @@
 module github.com/tdrn-org/go-llm
 
-go 1.26.11
+go 1.26.12
 
 toolchain go1.27.1
 
 require (
-	github.com/ollama/ollama v0.40.22
+	github.com/ollama/ollama v0.40.25
 	github.com/sashabaranov/go-openai v1.44.0
 	github.com/stretchr/testify v1.12.1
 	github.com/tdrn-org/go-config-toml v0.1.2
